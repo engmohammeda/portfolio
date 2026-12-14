@@ -1,31 +1,25 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
-import path from 'path';
-import { defineConfig } from 'vite';
+import path from "path";
+import { fileURLToPath } from "url";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { viteSingleFile } from "vite-plugin-singlefile";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 export default defineConfig(({ command }) => ({
-  // GitHub Pages project site is served from /portfolio/.
-  // The dev server (and any preview host) serves from the root for convenience.
-  base: command === 'build' ? '/portfolio/' : '/',
-  plugins: [react(), tailwindcss()],
+  // GitHub Pages project site is served from /portfolio/ — the dev server uses the root.
+  base: command === "build" ? "/portfolio/" : "/",
+  plugins: [react(), tailwindcss(), viteSingleFile()],
   build: {
-    outDir: 'docs',
+    // .github/workflows/deploy.yml uploads ./docs
+    outDir: "docs",
     emptyOutDir: true,
-  },
-  server: {
-    host: '0.0.0.0',
-    port: 3000,
-    // Allow sandbox/preview hosts (Vite blocks unknown Host headers by default).
-    allowedHosts: ['.e2b.app', '.arena.ai', 'localhost'],
-  },
-  preview: {
-    host: '0.0.0.0',
-    port: 4173,
-    allowedHosts: ['.e2b.app', '.arena.ai', 'localhost'],
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, '.'),
+      "@": path.resolve(__dirname, "src"),
     },
   },
 }));
