@@ -1,69 +1,185 @@
-import { instruments, sections } from "../data";
-import { Reveal } from "../hooks";
-import { SectionHead, SectionShell } from "./Section";
-import { IconCheck } from "./Icons";
+import { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BadgeCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { instruments, sections } from '../data';
+import { EASE_REVEAL, Reveal, SectionHead } from './ui';
 
-export default function Instruments() {
+export function Instruments() {
+  const [active, setActive] = useState(0);
+  const lockRef = useRef(false);
+  const startXRef = useRef<number | null>(null);
+  const n = instruments.length;
+
+  const go = (dir: number) => {
+    if (lockRef.current) return;
+    lockRef.current = true;
+    setActive((a) => (a + dir + n) % n);
+    window.setTimeout(() => {
+      lockRef.current = false;
+    }, 520);
+  };
+
+  const select = (idx: number) => {
+    if (idx === active || lockRef.current) return;
+    setActive(idx);
+  };
+
+  const current = instruments[active];
+
   return (
-    <SectionShell id="instruments" className="relative overflow-hidden">
-      <div className="absolute inset-0 contour-lines" aria-hidden />
-      <div className="relative">
-        <SectionHead
-          code="SEC·04"
-          sub={sections.instruments.sub}
-          title={sections.instruments.title}
-          desc={sections.instruments.desc}
-        />
-
-        <div className="grid gap-5 md:grid-cols-3">
-          {instruments.map((inst, i) => (
-            <Reveal key={inst.name_en} delay={i * 130} from="up">
-              <article className="group relative h-full border border-line bg-steel/40 clip-plate transition-all duration-500 hover:-translate-y-1.5 hover:border-safety/55 hover:shadow-[0_28px_60px_-28px_rgba(255,196,0,0.3)]">
-                <div className="relative overflow-hidden">
-                  <img
-                    src={inst.image}
-                    alt={inst.name}
-                    loading="lazy"
-                    className="img-tech aspect-[4/2.9] w-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-steel via-transparent to-transparent" aria-hidden />
-                  <span className="absolute left-4 top-4 select-none font-mono text-6xl font-bold text-stroke-safety opacity-80" aria-hidden>
-                    0{i + 1}
-                  </span>
-                  <span className="absolute bottom-4 right-4 bg-ink/85 px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-safety backdrop-blur-sm clip-plate-sm">
-                    {inst.name_en}
-                  </span>
-                  {/* corner brackets */}
-                  <span className="absolute right-3 top-3 h-5 w-5 border-r-2 border-t-2 border-safety/70 transition-all duration-500 group-hover:h-7 group-hover:w-7" aria-hidden />
-                  <span className="absolute bottom-3 left-3 h-5 w-5 border-b-2 border-l-2 border-safety/70 transition-all duration-500 group-hover:h-7 group-hover:w-7" aria-hidden />
-                </div>
-
-                <div className="p-6">
-                  <h3 className="font-display text-xl font-extrabold text-paper">{inst.name}</h3>
-                  <p className="mt-3 min-h-20 text-[13px] leading-[1.95] text-fog">{inst.description}</p>
-                  <ul className="mt-4 space-y-2.5 border-t border-line pt-4">
-                    {inst.specs.map((s) => (
-                      <li key={s} className="flex items-center gap-2.5 text-[12.5px] font-medium text-paper/85">
-                        <span className="grid size-5 shrink-0 place-items-center bg-safety/15 text-safety clip-plate-sm">
-                          <IconCheck className="size-3" />
-                        </span>
-                        {s}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <span className="absolute inset-x-0 bottom-0 h-[3px] origin-right scale-x-0 bg-safety transition-transform duration-500 group-hover:scale-x-100" aria-hidden />
-              </article>
-            </Reveal>
-          ))}
+    <section
+      id="instruments"
+      tabIndex={0}
+      aria-roledescription="carousel"
+      aria-label="الأجهزة المساحية"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft') go(1);
+        if (e.key === 'ArrowRight') go(-1);
+      }}
+      onPointerDown={(e) => {
+        startXRef.current = e.clientX;
+      }}
+      onPointerUp={(e) => {
+        if (startXRef.current !== null) {
+          const dx = e.clientX - startXRef.current;
+          if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1);
+        }
+        startXRef.current = null;
+      }}
+      className="relative overflow-hidden bg-black pt-10 pb-28 outline-none sm:pb-36 lg:pb-44"
+    >
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-10">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+          <SectionHead
+            index="03"
+            sub={sections.instruments.sub}
+            title={sections.instruments.title}
+            desc={sections.instruments.desc}
+          />
+          <Reveal delay={0.1} className="flex items-center gap-3">
+            <span className="mono text-xs text-muted" dir="ltr">
+              0{active + 1} / 0{n}
+            </span>
+            <button
+              type="button"
+              onClick={() => go(-1)}
+              aria-label="الجهاز السابق"
+              className="grid h-12 w-12 place-items-center rounded-full border border-white/18 text-fg transition-all duration-200 hover:scale-105 hover:border-safety hover:text-safety"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => go(1)}
+              aria-label="الجهاز التالي"
+              className="grid h-12 w-12 place-items-center rounded-full border border-white/18 text-fg transition-all duration-200 hover:scale-105 hover:border-safety hover:text-safety"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          </Reveal>
         </div>
 
-        <Reveal delay={200}>
-          <p className="mt-8 text-center font-mono text-[11px] tracking-[0.25em] text-fog/70 uppercase">
-            تدربت عليها عملياً — دورة الشهر المكثفة · رفع · توقيع · مناسيب
-          </p>
-        </Reveal>
+        {/* مسرح معرض العمق */}
+        <div className="isolate relative mt-10 h-[310px] w-full sm:h-[390px] lg:h-[450px]">
+          {/* الكلمة الشفافة الخلفية باسم الجهاز */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden select-none"
+          >
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={current.id}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -18 }}
+                transition={{ duration: 0.45, ease: EASE_REVEAL }}
+                className="mono text-[clamp(3.2rem,13vw,12rem)] leading-none font-medium tracking-[-0.04em] whitespace-nowrap text-white/[0.045]"
+                dir="ltr"
+              >
+                {current.nameEn}
+              </motion.span>
+            </AnimatePresence>
+          </div>
+
+          {instruments.map((inst, i) => {
+            const off = (i - active + n) % n;
+            const role = off === 0 ? 'center' : off === 1 ? 'left' : 'right';
+            return (
+              <button
+                key={inst.id}
+                type="button"
+                data-role={role}
+                onClick={() => select(i)}
+                aria-label={`عرض ${inst.name}`}
+                aria-pressed={off === 0}
+                className="dc-item h-[88%] w-[260px] bg-transparent p-0 sm:w-[340px] lg:w-[400px]"
+              >
+                <img
+                  src={inst.image}
+                  alt={inst.name}
+                  className="h-full w-full object-contain object-center select-none"
+                  draggable={false}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* بيانات الجهاز النشط */}
+        <div className="mx-auto mt-8 max-w-2xl text-center">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={current.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.35, ease: EASE_REVEAL }}
+            >
+              <span className="mono text-xs text-safety" dir="ltr">
+                {current.code} · {current.nameEn}
+              </span>
+              <h3 className="mt-2 font-display text-2xl font-bold text-fg sm:text-3xl">
+                {current.name}
+              </h3>
+              <p className="mt-3 text-sm leading-[1.85] text-muted sm:text-base">
+                {current.description}
+              </p>
+              <ul className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                {current.specs.map((s) => (
+                  <li
+                    key={s}
+                    className="rounded-full border border-white/14 bg-white/[0.03] px-4 py-1.5 text-xs font-medium text-fg/85"
+                  >
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          </AnimatePresence>
+
+          {/* نقاط التنقل + شارة التدريب */}
+          <div className="mt-7 flex flex-col items-center gap-4">
+            <div className="flex items-center gap-2">
+              {instruments.map((inst, i) => (
+                <button
+                  key={inst.id}
+                  type="button"
+                  onClick={() => select(i)}
+                  aria-label={inst.name}
+                  aria-current={i === active}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    i === active ? 'w-8 bg-safety' : 'w-2 bg-white/25 hover:bg-white/45'
+                  }`}
+                />
+              ))}
+            </div>
+            <p className="inline-flex items-center gap-2 text-xs text-muted">
+              <BadgeCheck className="h-4 w-4 text-safety" />
+              تدربت عليه عملياً — دورة الشهر المكثفة · شهر كامل · مختلف الأجهزة
+            </p>
+          </div>
+        </div>
       </div>
-    </SectionShell>
+    </section>
   );
 }

@@ -8,18 +8,12 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export default defineConfig(({ command }) => ({
-  // GitHub Pages project site is served from /portfolio/ — the dev server uses the root.
-  base: command === "build" ? "/portfolio/" : "/",
+// https://vite.dev/config/
+export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
-  build: {
-    // .github/workflows/deploy.yml uploads ./docs
-    outDir: "docs",
-    emptyOutDir: true,
-  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
     },
   },
-}));
+});

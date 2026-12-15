@@ -1,218 +1,406 @@
-import { useState } from "react";
-import { cn } from "../utils/cn";
-import { offer, offerTerms, sections, imgHelmet } from "../data";
-import { Reveal } from "../hooks";
-import { SectionHead, SectionShell } from "./Section";
-import { offerIcon, IconCheck, IconPlus, IconArrow, IconHelmet, IconWhatsapp } from "./Icons";
+import { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  FileText,
+  Handshake,
+  Scale,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  images,
+  monthPlan,
+  offer,
+  sections,
+  waLink,
+  weekPlan,
+  type PlanDay,
+} from '../data';
+import { EASE_REVEAL, Magnet, Reveal, RollButton, SectionHead } from './ui';
 
-export default function Offer() {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+const TERM_ICONS = {
+  calendar: Calendar,
+  contract: FileText,
+  clock: Clock,
+  report: ClipboardCheck,
+  decision: Handshake,
+  dignity: Scale,
+};
+
+const GROUPS: { label: string; days: PlanDay[] }[] = [
+  { label: 'الأسبوع 1 — التأقلم والمراجعة', days: monthPlan.slice(0, 7) },
+  { label: 'الأسبوع 2 — المساحة الميدانية', days: monthPlan.slice(7, 14) },
+  { label: 'الأسبوع 3 — الطرق والمناسيب', days: monthPlan.slice(14, 21) },
+  { label: 'الأسبوع 4 — المكتب الفني والكميات', days: monthPlan.slice(21) },
+];
+
+export function Offer({ onRequest }: { onRequest: () => void }) {
+  const [mode, setMode] = useState<'week' | 'month'>('week');
+  const [day, setDay] = useState(0);
+  const [faq, setFaq] = useState<number | null>(0);
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  const plan = mode === 'week' ? weekPlan : monthPlan;
+  const groups = mode === 'week' ? [{ label: 'أسبوع واحد', days: weekPlan }] : GROUPS;
+  const current = plan[Math.min(day, plan.length - 1)];
+
+  const switchMode = (m: 'week' | 'month') => {
+    setMode(m);
+    setDay(0);
+    stripRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+  };
+
+  const go = (d: number) => {
+    const next = Math.min(plan.length - 1, Math.max(0, d));
+    setDay(next);
+    const strip = stripRef.current;
+    const btn = strip?.querySelector<HTMLElement>(`[data-day="${next}"]`);
+    if (!strip || !btn) return;
+    const sr = strip.getBoundingClientRect();
+    const r = btn.getBoundingClientRect();
+    strip.scrollBy({
+      left: r.left + r.width / 2 - (sr.left + sr.width / 2),
+      behavior: 'smooth',
+    });
+  };
 
   return (
-    <SectionShell id="offer" className="relative overflow-hidden bg-coal">
-      <div className="absolute inset-0 blueprint-grid opacity-50" aria-hidden />
-      <div className="absolute -left-40 top-20 size-[480px] rounded-full bg-safety/[0.05] blur-[120px]" aria-hidden />
-
-      <div className="relative">
-        <SectionHead code="SEC·01" sub={sections.offer.sub} title={sections.offer.title} desc={sections.offer.desc} />
-
-        {/* intro block */}
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+    <section
+      id="offer"
+      className="sheet-light relative z-30 -mt-10 rounded-t-[36px] bg-paper pt-20 pb-28 text-ink sm:-mt-14 sm:rounded-t-[48px] sm:pt-28 sm:pb-36 lg:rounded-t-[60px] lg:pt-36 lg:pb-44"
+    >
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-14">
+          {/* العرض الرئيسي */}
           <div className="lg:col-span-7">
-            <Reveal>
-              <span className="inline-flex items-center gap-2 border border-safety/40 bg-safety/10 px-4 py-2 font-mono text-[10.5px] font-bold tracking-[0.22em] text-safety uppercase clip-plate-sm">
-                <IconHelmet className="size-4" />
-                {offer.badge}
-              </span>
-            </Reveal>
-            <Reveal delay={100}>
-              <p className="mt-6 text-[15.5px] leading-[2] text-fog">{offer.pitch}</p>
-            </Reveal>
-            <Reveal delay={180}>
-              <div className="relative mt-7 border-r-4 border-safety bg-safety/[0.07] p-5 clip-plate-sm">
-                <p className="font-display text-lg font-bold leading-relaxed text-paper">{offer.dignity}</p>
-              </div>
-            </Reveal>
+            <SectionHead
+              index="08"
+              sub={sections.offer.sub}
+              title={sections.offer.title}
+              tone="light"
+            />
 
-            {/* steps */}
-            <div className="mt-10 grid gap-4 sm:grid-cols-3">
-              {offer.steps.map((s, i) => (
-                <Reveal key={s.title} delay={i * 130}>
-                  <div className="group relative h-full border border-line bg-steel/50 p-5 clip-plate-sm transition-all duration-400 hover:border-safety/50 hover:bg-steel">
-                    <span className="font-mono text-[10px] tracking-[0.2em] text-safety uppercase">{s.day}</span>
-                    <h4 className="mt-2 font-display text-base font-bold text-paper">{s.title}</h4>
-                    <p className="mt-2 text-[12.5px] leading-relaxed text-fog">{s.desc}</p>
-                    {i < 2 && (
-                      <IconArrow className="absolute -left-4 top-1/2 z-10 hidden size-4 -translate-y-1/2 text-safety/60 sm:block" />
-                    )}
-                  </div>
-                </Reveal>
-              ))}
-            </div>
+            <Reveal delay={0.08} className="mt-7 max-w-2xl">
+              <p className="text-base leading-[1.95] text-ink/80 sm:text-[17px]">
+                {offer.pitch}
+              </p>
+
+              <div className="mt-7 flex items-start gap-3.5 rounded-2xl border border-ink/12 bg-white/80 p-5">
+                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-safety text-ink">
+                  <ShieldCheck className="h-4 w-4" />
+                </span>
+                <p className="font-display text-sm leading-[1.8] font-semibold text-ink sm:text-base">
+                  {offer.dignity}
+                </p>
+              </div>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <RollButton
+                  href={waLink('مرحباً محمد، لنبدأ الاتفاق بخصوص ')}
+                  external
+                  variant="dark"
+                  size="lg"
+                >
+                  {offer.cta}
+                </RollButton>
+                <button
+                  type="button"
+                  onClick={onRequest}
+                  className="inline-flex h-[60px] items-center justify-center rounded-full border border-ink/22 px-7 font-display text-sm font-semibold text-ink transition-colors hover:border-ink hover:bg-white/80 sm:text-[15px]"
+                >
+                  أرسل تفاصيل الوظيفة
+                </button>
+              </div>
+
+              <p className="mt-4 text-xs text-ink-muted">{offer.footnote}</p>
+            </Reveal>
           </div>
 
-          {/* helmet visual */}
+          {/* خوذة السلامة على قاعدة سوداء + الخطوات الثلاث */}
           <div className="lg:col-span-5">
-            <Reveal from="scale" delay={150}>
-              <div className="group relative">
-                <div className="absolute -inset-3 border border-safety/25 clip-plate" aria-hidden />
-                <div className="relative overflow-hidden clip-plate">
+            <Reveal delay={0.12}>
+              <div className="overflow-hidden rounded-[30px] bg-black p-6 sm:rounded-[38px] sm:p-8">
+                <Magnet padding={100} strength={16} className="mx-auto aspect-[4/3] max-w-[360px]">
                   <img
-                    src={imgHelmet}
-                    alt="خوذة سلامة على خريطة مساحية — فترة المرافقة"
-                    className="img-tech aspect-[4/3.4] w-full object-cover"
+                    src={images.offerHelmet}
+                    alt="خوذة سلامة هندسية"
                     loading="lazy"
+                    className="h-full w-full object-contain mix-blend-lighten select-none"
+                    draggable={false}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-transparent to-transparent" aria-hidden />
-                  <div className="absolute bottom-0 inset-x-0 flex items-end justify-between p-5">
-                    <div>
-                      <div className="font-mono text-[10px] tracking-[0.3em] text-safety uppercase">Site Kit · Ready</div>
-                      <div className="mt-1 font-display text-xl font-extrabold text-paper">عدة الميدان جاهزة</div>
-                    </div>
-                    <div className="hazard-solid h-2.5 w-24 opacity-90" aria-hidden />
-                  </div>
-                  <div className="absolute right-4 top-4 border border-paper/20 bg-ink/70 px-3 py-1.5 font-mono text-[10px] tracking-widest text-paper backdrop-blur-sm clip-plate-sm">
-                    7 — 30 DAYS
-                  </div>
-                </div>
+                </Magnet>
               </div>
+
+              <ol className="relative mt-8 space-y-6 ps-10">
+                <span
+                  className="absolute start-[13px] top-3 bottom-3 w-px bg-ink/20"
+                  aria-hidden="true"
+                />
+                {offer.steps.map((s, i) => (
+                  <li key={s.title} className="relative">
+                    <span className="mono absolute -start-10 top-0.5 grid h-7 w-7 place-items-center rounded-full bg-ink text-[11px] font-medium text-safety">
+                      0{i + 1}
+                    </span>
+                    <span className="text-xs font-semibold text-ink-muted">{s.day}</span>
+                    <h3 className="mt-0.5 font-display text-base font-bold text-ink">{s.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-muted">{s.desc}</p>
+                  </li>
+                ))}
+              </ol>
             </Reveal>
           </div>
         </div>
 
-        {/* terms grid */}
-        <div className="mt-16 md:mt-20">
-          <Reveal>
-            <div className="mb-8 flex items-center gap-4">
-              <h3 className="font-display text-xl font-extrabold text-paper md:text-2xl">شروط المرافقة الستة</h3>
-              <span className="h-px flex-1 bg-line" />
-              <span className="font-mono text-[10px] tracking-[0.3em] text-fog uppercase">Terms · Written</span>
-            </div>
-          </Reveal>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {offerTerms.map((t, i) => {
-              const Icon = offerIcon[t.icon];
-              return (
-                <Reveal key={t.num} delay={(i % 3) * 110}>
-                  <article className="group relative h-full border border-line bg-steel/40 p-6 clip-plate transition-all duration-500 hover:-translate-y-1.5 hover:border-safety/60 hover:bg-steel/80 hover:shadow-[0_24px_50px_-24px_rgba(255,196,0,0.25)]">
-                    <span
-                      className="pointer-events-none absolute -top-4 left-4 select-none font-mono text-[84px] font-bold leading-none text-stroke-safety opacity-70 transition-opacity duration-500 group-hover:opacity-100"
-                      aria-hidden
-                    >
+        {/* الشروط الستة */}
+        <div className="mt-20 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-24 lg:grid-cols-3">
+          {offer.terms.map((t, i) => {
+            const Icon = TERM_ICONS[t.icon as keyof typeof TERM_ICONS];
+            return (
+              <Reveal key={t.num} delay={(i % 3) * 0.06}>
+                <div className="flex h-full flex-col rounded-[26px] border border-ink/10 bg-white/75 p-6 sm:p-7">
+                  <div className="flex items-center justify-between">
+                    <span className="mono text-3xl font-normal text-ink/30" dir="ltr">
                       {t.num}
                     </span>
-                    <span className="relative grid size-12 place-items-center bg-safety text-ink clip-plate-sm transition-transform duration-500 group-hover:rotate-[8deg]">
-                      <Icon className="size-6" />
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-ink text-safety">
+                      <Icon className="h-4 w-4" />
                     </span>
-                    <h4 className="relative mt-5 font-display text-[17px] font-bold leading-snug text-paper">{t.title}</h4>
-                    <p className="relative mt-3 text-[13.5px] leading-[1.95] text-fog">{t.body}</p>
-                    <span className="absolute inset-y-0 right-0 w-[3px] origin-top scale-y-0 bg-safety transition-transform duration-500 group-hover:scale-y-100" aria-hidden />
-                  </article>
-                </Reveal>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* gains */}
-        <div className="mt-16 grid gap-4 md:mt-20 md:grid-cols-2">
-          {[
-            { title: offer.company_title, items: offer.company_gains, accent: true },
-            { title: offer.me_title, items: offer.me_gains, accent: false },
-          ].map((panel, pi) => (
-            <Reveal key={panel.title} delay={pi * 140} from={pi === 0 ? "start" : "end"}>
-              <div
-                className={cn(
-                  "h-full border p-7 clip-plate md:p-8",
-                  panel.accent ? "border-safety/50 bg-safety/[0.06]" : "border-line bg-steel/40"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <h4 className="font-display text-lg font-extrabold text-paper md:text-xl">{panel.title}</h4>
-                  <span className={cn("font-mono text-[10px] tracking-[0.3em] uppercase", panel.accent ? "text-safety" : "text-fog")}>
-                    {panel.accent ? "FOR COMPANY" : "FOR ME"}
-                  </span>
-                </div>
-                <ul className="mt-6 space-y-4">
-                  {panel.items.map((g) => (
-                    <li key={g} className="flex items-start gap-3">
-                      <span className={cn("mt-0.5 grid size-6 shrink-0 place-items-center clip-plate-sm", panel.accent ? "bg-safety text-ink" : "bg-plate text-safety")}>
-                        <IconCheck className="size-3.5" />
-                      </span>
-                      <span className="text-[14px] leading-relaxed text-fog">{g}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-
-        {/* FAQ */}
-        <div className="mx-auto mt-16 max-w-3xl md:mt-20">
-          <Reveal>
-            <div className="mb-8 text-center">
-              <h3 className="font-display text-xl font-extrabold text-paper md:text-2xl">أسئلة يجيب عليها الاتفاق قبل أن تسأل</h3>
-              <span className="mt-2 block font-mono text-[10px] tracking-[0.35em] text-fog uppercase">FAQ — No Hidden Terms</span>
-            </div>
-          </Reveal>
-          <div className="space-y-3">
-            {offer.faqs.map((f, i) => {
-              const open = openFaq === i;
-              return (
-                <Reveal key={f.q} delay={i * 70}>
-                  <div className={cn("border transition-colors duration-300 clip-plate-sm", open ? "border-safety/50 bg-steel/70" : "border-line bg-steel/30 hover:border-fog/40")}>
-                    <button
-                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-start md:px-6"
-                      onClick={() => setOpenFaq(open ? null : i)}
-                      aria-expanded={open}
-                    >
-                      <span className="flex items-center gap-4">
-                        <span className={cn("font-mono text-xs font-bold", open ? "text-safety" : "text-fog")}>Q{i + 1}</span>
-                        <span className="font-display text-[15px] font-bold text-paper md:text-base">{f.q}</span>
-                      </span>
-                      <span className={cn("grid size-8 shrink-0 place-items-center border transition-all duration-300 clip-plate-sm", open ? "rotate-45 border-safety bg-safety text-ink" : "border-line text-fog")}>
-                        <IconPlus className="size-4" />
-                      </span>
-                    </button>
-                    <div className={cn("acc-body", open && "open")}>
-                      <div className="acc-inner">
-                        <p className="border-t border-line/70 px-5 pb-5 pt-4 text-[14px] leading-[1.95] text-fog md:px-6">{f.a}</p>
-                      </div>
-                    </div>
                   </div>
-                </Reveal>
-              );
-            })}
-          </div>
+                  <h3 className="mt-5 font-display text-lg font-bold text-ink">{t.title}</h3>
+                  <p className="mt-2 text-sm leading-[1.85] text-ink-muted">{t.body}</p>
+                </div>
+              </Reveal>
+            );
+          })}
         </div>
 
-        {/* footnote + CTA */}
-        <Reveal delay={100}>
-          <div className="mt-14 flex flex-col items-center gap-5 text-center">
-            <a
-              href="#contact"
-              className="btn-sweep group inline-flex items-center gap-3 bg-safety px-10 py-4.5 font-display text-lg font-extrabold text-ink clip-plate transition-colors hover:bg-amber"
+        {/* مستكشف الأيام */}
+        <Reveal className="mt-16 lg:mt-20">
+          <div className="rounded-[28px] border border-ink/12 bg-white p-6 sm:rounded-[38px] sm:p-8 lg:p-10">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span className="micro-en text-ink-muted" dir="ltr">
+                  DAY BY DAY
+                </span>
+                <h3 className="mt-1.5 font-display text-2xl font-bold text-ink sm:text-3xl">
+                  استكشف فترة المرافقة يوماً بيوم
+                </h3>
+              </div>
+              <div
+                className="inline-flex rounded-full border border-ink/14 bg-paper p-1"
+                role="group"
+                aria-label="مدة المرافقة"
+              >
+                {(
+                  [
+                    { id: 'week', label: 'أسبوع واحد' },
+                    { id: 'month', label: 'شهر كامل' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={mode === m.id}
+                    onClick={() => switchMode(m.id)}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                      mode === m.id ? 'bg-ink text-safety' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div
+              ref={stripRef}
+              dir="rtl"
+              className="no-scrollbar mt-7 flex snap-x gap-6 overflow-x-auto pb-2"
             >
-              {offer.cta}
-              <IconArrow className="size-5 transition-transform duration-300 group-hover:-translate-x-1.5" />
-            </a>
-            <a
-              href={
-                "https://wa.me/966566743293?text=" +
-                encodeURIComponent("مرحباً محمد، لنبدأ الاتفاق بخصوص فترة المرافقة (أسبوع — أو شهر كحد أقصى).")
-              }
-              target="_blank"
-              rel="noreferrer"
-              className="btn-sweep inline-flex items-center gap-2.5 border border-safety/60 bg-safety/10 px-7 py-3.5 text-[14px] font-bold text-safety transition-colors hover:bg-safety hover:text-ink clip-plate-sm"
-            >
-              <IconWhatsapp className="size-5" />
-              أو ابدأ الاتفاق مباشرة على واتساب
-            </a>
-            <p className="max-w-xl text-[12.5px] leading-relaxed text-fog/80">{offer.footnote}</p>
+              {groups.map((g) => (
+                <div key={g.label} className="shrink-0">
+                  <p className="text-[11px] font-semibold text-ink-muted">{g.label}</p>
+                  <div className="mt-2.5 flex gap-2">
+                    {g.days.map((p) => {
+                      const idx = plan.indexOf(p);
+                      const active = idx === day;
+                      return (
+                        <button
+                          key={p.day}
+                          type="button"
+                          data-day={idx}
+                          aria-pressed={active}
+                          onClick={() => setDay(idx)}
+                          className={`w-28 shrink-0 snap-start rounded-2xl p-3.5 text-start transition-colors sm:w-32 ${
+                            active
+                              ? 'bg-ink text-fg'
+                              : 'border border-ink/12 bg-paper/70 text-ink hover:border-ink/35'
+                          }`}
+                        >
+                          <span
+                            className={`mono block text-right text-[10px] ${
+                              active ? 'text-safety' : 'text-ink-muted'
+                            }`}
+                            dir="ltr"
+                          >
+                            DAY {String(p.day).padStart(2, '0')}
+                          </span>
+                          <span className="mt-1.5 line-clamp-2 block text-xs font-semibold leading-snug">
+                            {p.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${mode}-${current.day}`}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.22 }}
+                className="mt-6 grid grid-cols-1 items-center gap-4 rounded-2xl bg-paper p-5 sm:grid-cols-12 sm:p-6"
+              >
+                <div className="flex items-baseline gap-3 sm:col-span-3">
+                  <span className="mono text-4xl font-medium text-ink" dir="ltr">
+                    {String(current.day).padStart(2, '0')}
+                  </span>
+                  <span className="text-xs text-ink-muted">من {plan.length} أيام</span>
+                </div>
+                <div className="sm:col-span-9">
+                  <h4 className="font-display text-lg font-bold text-ink">{current.title}</h4>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-muted">{current.desc}</p>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-ink-muted">{offer.planNote}</p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => go(day - 1)}
+                  disabled={day === 0}
+                  aria-label="اليوم السابق"
+                  className="grid h-10 w-10 place-items-center rounded-full border border-ink/18 text-ink transition-colors hover:bg-ink hover:text-safety disabled:opacity-30"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go(day + 1)}
+                  disabled={day === plan.length - 1}
+                  aria-label="اليوم التالي"
+                  className="grid h-10 w-10 place-items-center rounded-full border border-ink/18 text-ink transition-colors hover:bg-ink hover:text-safety disabled:opacity-30"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </div>
         </Reveal>
+
+        {/* المكاسب المتبادلة */}
+        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Reveal className="rounded-[28px] border border-ink/12 bg-white p-7 sm:p-9">
+            <h3 className="font-display text-xl font-bold text-ink sm:text-2xl">
+              {offer.companyTitle}
+            </h3>
+            <ul className="mt-6 space-y-3.5">
+              {offer.companyGains.map((g) => (
+                <li
+                  key={g}
+                  className="flex items-start gap-3 text-sm leading-relaxed text-ink/85 sm:text-base"
+                >
+                  <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-ink" />
+                  {g}
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+          <Reveal
+            delay={0.08}
+            className="rounded-[28px] bg-ink p-7 text-fg sm:p-9"
+          >
+            <h3 className="font-display text-xl font-bold text-fg sm:text-2xl">
+              {offer.meTitle}
+            </h3>
+            <ul className="mt-6 space-y-3.5">
+              {offer.meGains.map((g) => (
+                <li
+                  key={g}
+                  className="flex items-start gap-3 text-sm leading-relaxed text-fg/82 sm:text-base"
+                >
+                  <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-safety" />
+                  {g}
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        </div>
+
+        {/* الأسئلة الشائعة */}
+        <div className="mt-16 grid grid-cols-1 gap-8 border-t border-ink/12 pt-14 lg:mt-20 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <Reveal>
+              <h3 className="font-display text-2xl leading-[1.4] font-bold text-ink sm:text-3xl">
+                أسئلة يجيب عليها الاتفاق قبل أن تسأل
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+                الشروط مكتوبة قبل البدء — لا مفاجآت ولا تمديد تلقائي.
+              </p>
+            </Reveal>
+          </div>
+          <div className="divide-y divide-ink/14 border-y border-ink/14 lg:col-span-7">
+            {offer.faqs.map((f, i) => {
+              const isOpen = faq === i;
+              return (
+                <div key={f.q}>
+                  <button
+                    type="button"
+                    onClick={() => setFaq(isOpen ? null : i)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between gap-4 py-5 text-start"
+                  >
+                    <span className="font-display text-base font-semibold text-ink sm:text-lg">
+                      {f.q}
+                    </span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-ink transition-transform duration-300 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.28, ease: EASE_REVEAL }}
+                        className="overflow-hidden"
+                      >
+                        <p className="pb-5 text-sm leading-[1.85] text-ink-muted sm:text-base">
+                          {f.a}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
-    </SectionShell>
+    </section>
   );
 }

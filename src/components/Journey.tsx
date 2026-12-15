@@ -1,143 +1,141 @@
-import { useEffect, useRef } from "react";
-import { cn } from "../utils/cn";
-import { journey, sections } from "../data";
-import { Reveal } from "../hooks";
-import { SectionHead, SectionShell } from "./Section";
-import { IconBenchmark, IconPulse } from "./JourneyIcons";
+import { useRef } from 'react';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import { journey, sections } from '../data';
+import { Reveal, SectionHead } from './ui';
 
-/** the yellow centreline fills as the alignment scrolls into view */
-function ScrollRoadLine({ className }: { className?: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const fill = useRef<HTMLDivElement>(null);
+const NODE_Y = [128, 98, 62, 28];
+const PROFILE = 'M1064 128C960 128 860 98 760 98S560 62 456 62 256 28 152 28';
 
-  useEffect(() => {
-    const el = box.current;
-    const f = fill.current;
-    if (!el || !f) return;
-    let raf = 0;
-    const update = () => {
-      const section = el.closest("section");
-      if (!section) return;
-      const r = section.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      const p = (vh * 0.72 - r.top) / (r.height * 0.85);
-      f.style.height = `${Math.max(0, Math.min(1, p)) * 100}%`;
-    };
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
+export function Journey() {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ['start 82%', 'end 52%'],
+  });
+  const draw = useTransform(scrollYProgress, [0, 1], [1, 0]);
 
   return (
-    <div ref={box} className={className} aria-hidden>
-      <div ref={fill} className="road-dash absolute inset-x-0 top-0" />
-    </div>
-  );
-}
+    <section
+      id="journey"
+      className="relative z-20 border-t border-white/8 bg-obsidian-soft pt-20 pb-28 sm:pt-28 sm:pb-36 lg:pb-44"
+    >
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-10">
+        <SectionHead
+          index="07"
+          sub={sections.journey.sub}
+          title={sections.journey.title}
+          desc={sections.journey.desc}
+        />
 
-export default function Journey() {
-  return (
-    <SectionShell id="journey" className="relative overflow-hidden bg-coal">
-      <div className="absolute inset-0 blueprint-grid opacity-40" aria-hidden />
-      <div className="relative">
-        <SectionHead code="SEC·05" sub={sections.journey.sub} title={sections.journey.title} desc={sections.journey.desc} />
+        <div ref={ref} className="relative mt-14 ps-7 lg:ps-0">
+          {/* المقطع الطولي يُرسم مع التمرير */}
+          <svg
+            className="pointer-events-none absolute inset-x-0 top-0 hidden h-40 w-full lg:block"
+            viewBox="0 0 1216 160"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="jr-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#FFD100" stopOpacity="0.16" />
+                <stop offset="1" stopColor="#FFD100" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={`${PROFILE}V160H1064Z`} fill="url(#jr-grad)" />
+            <path d={PROFILE} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1.4" />
+            <motion.path
+              d={PROFILE}
+              fill="none"
+              stroke="#FFD100"
+              strokeWidth="2.2"
+              pathLength={1}
+              strokeDasharray="1 1"
+              style={{ strokeDashoffset: draw }}
+            />
+          </svg>
 
-        <div className="relative">
-          {/* road centreline */}
-          <div className="absolute bottom-6 right-[22px] top-6 w-[3px] md:right-1/2 md:translate-x-1/2" aria-hidden>
-            <div className="h-full w-full bg-line" />
-            <ScrollRoadLine className="absolute inset-0" />
-          </div>
+          {/* خط زمني رأسي للجوال */}
+          <span
+            className="absolute start-[7px] top-3 bottom-3 w-px bg-white/18 lg:hidden"
+            aria-hidden="true"
+          />
 
-          <ol className="space-y-12 md:space-y-16">
-            {journey.map((st, i) => {
-              const isNow = st.kind === "now";
-              const side = i % 2 === 0 ? "md:ml-auto" : "md:mr-auto";
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
+            {journey.map((s, i) => {
+              const isNow = s.kind === 'now';
               return (
-                <li key={st.station} className="relative">
-                  <Reveal from="scale" className="absolute right-0 top-1 z-10 md:right-1/2 md:translate-x-1/2">
-                    <div
-                      className={cn(
-                        "grid size-11 place-items-center border-2 bg-ink transition-colors md:size-12",
-                        isNow ? "border-safety" : "border-fog/40"
-                      )}
-                      style={{ transform: "rotate(45deg)" }}
-                    >
-                      <span style={{ transform: "rotate(-45deg)" }} className="grid place-items-center">
-                        {isNow ? <IconPulse className="size-5 text-safety" /> : <IconBenchmark className="size-5 text-fog" />}
-                      </span>
-                    </div>
-                  </Reveal>
+                <Reveal key={s.id} delay={i * 0.08} className="relative flex flex-col">
+                  <span
+                    className={`absolute -start-[25px] top-8 h-2.5 w-2.5 rounded-full lg:hidden ${
+                      isNow ? 'bg-safety' : 'bg-white/40'
+                    }`}
+                    aria-hidden="true"
+                  />
 
-                  <Reveal
-                    delay={120}
-                    from={i % 2 === 0 ? "start" : "end"}
-                    className={cn("pr-16 md:w-[calc(50%-52px)] md:pr-0", side)}
-                  >
-                    <article
-                      className={cn(
-                        "group relative border bg-steel/40 p-6 clip-plate transition-all duration-500 hover:-translate-y-1 md:p-7",
-                        isNow ? "border-safety/60 shadow-[0_0_44px_-14px_rgba(255,196,0,0.4)]" : "border-line hover:border-safety/40"
-                      )}
+                  <div className="relative hidden h-40 shrink-0 lg:block">
+                    <span
+                      className={`mono absolute left-1/2 -translate-x-1/2 text-[11px] ${
+                        isNow ? 'text-safety' : 'text-muted'
+                      }`}
+                      style={{ top: NODE_Y[i] - 30 }}
+                      dir="ltr"
                     >
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span
-                          className={cn(
-                            "px-2.5 py-1 font-mono text-[11px] font-bold tracking-widest clip-plate-sm",
-                            isNow ? "bg-safety text-ink" : "bg-plate text-safety"
-                          )}
-                        >
-                          {st.station}
-                        </span>
-                        <span className="font-mono text-[11px] tracking-widest text-fog">{st.period}</span>
-                        {isNow && (
-                          <span className="flex items-center gap-1.5 border border-safety/40 bg-safety/10 px-2.5 py-1 text-[11px] font-bold text-safety clip-plate-sm">
-                            <span className="pulse-dot size-1.5 rounded-full bg-safety" />
-                            أنت هنا
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-4 font-display text-lg font-extrabold leading-snug text-paper md:text-xl">{st.title}</h3>
-                      <p className="mt-3 text-[13.5px] leading-[1.95] text-fog">{st.description}</p>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {st.points.map((pt) => (
-                          <span key={pt} className="border border-line bg-coal px-2.5 py-1 font-mono text-[11px] tracking-wide text-paper/85 clip-plate-sm">
-                            {pt}
-                          </span>
-                        ))}
-                      </div>
+                      {s.station}
+                    </span>
+                    <span
+                      className={`absolute left-1/2 block h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 ${
+                        isNow
+                          ? 'border-safety bg-safety shadow-[0_0_0_6px_rgba(255,209,0,0.18)]'
+                          : 'border-safety bg-obsidian-soft'
+                      }`}
+                      style={{ top: NODE_Y[i] - 7 }}
+                    />
+                    <span
+                      className="absolute left-1/2 w-px -translate-x-1/2 bg-white/16"
+                      style={{ top: NODE_Y[i] + 10, height: 160 - NODE_Y[i] - 10 }}
+                    />
+                  </div>
+
+                  <article
+                    className={`flex flex-1 flex-col rounded-[24px] border p-6 ${
+                      isNow
+                        ? 'border-safety/45 bg-surface'
+                        : 'border-white/10 bg-surface/75'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="mono text-[11px] text-safety lg:hidden" dir="ltr">
+                        {s.station}
+                      </span>
+                      <span className="text-xs text-muted">{s.period}</span>
                       {isNow && (
-                        <a
-                          href="#contact"
-                          className="mt-5 inline-block bg-safety px-5 py-2.5 text-[13px] font-bold text-ink transition-colors hover:bg-amber clip-plate-sm"
-                        >
-                          لنبدأ من هذه المحطة
-                        </a>
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-safety/14 px-2.5 py-0.5 text-[11px] font-semibold text-safety">
+                          <span className="h-1.5 w-1.5 rounded-full bg-safety animate-dot" />
+                          الآن
+                        </span>
                       )}
-                    </article>
-                  </Reveal>
-                </li>
+                    </div>
+                    <h3 className="mt-3 font-display text-lg font-bold leading-snug text-fg">
+                      {s.title}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-[1.8] text-muted">{s.description}</p>
+                    <ul className="mt-auto flex flex-wrap gap-1.5 pt-5">
+                      {s.points.map((pt) => (
+                        <li
+                          key={pt}
+                          className="rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] text-fg/75"
+                        >
+                          {pt}
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                </Reveal>
               );
             })}
-          </ol>
-
-          <div className="relative mt-12 flex justify-start pr-2 md:justify-center md:pr-0">
-            <div className="hazard-solid h-3 w-28" aria-hidden />
           </div>
-          <p className="mt-4 text-center font-mono text-[10.5px] tracking-[0.25em] text-fog/70">
-            <span dir="ltr">END OF ALIGNMENT — NEXT STATION: YOUR SITE</span>
-          </p>
         </div>
       </div>
-    </SectionShell>
+    </section>
   );
 }
