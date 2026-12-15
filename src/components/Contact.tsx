@@ -1,425 +1,446 @@
-import { useState, type FormEvent } from "react";
-import { contactSteps, contactSubjects, profile, sections } from "../data";
-import { Reveal, useCopy } from "../hooks";
-import { SectionHead, SectionShell } from "./Section";
-import { IconCheck, IconCopy, IconGitHub, IconLinkedIn, IconMail, IconPhone, IconWhatsapp, IconX } from "./Icons";
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { motion } from 'framer-motion';
+import { ArrowUpLeft, Check, Copy, Download, Mail, Share2 } from 'lucide-react';
+import {
+  channels,
+  contactSteps,
+  contactSubjects,
+  mailLink,
+  profile,
+  sections,
+  waLink,
+} from '../data';
+import {
+  IconGithub,
+  IconLinkedin,
+  IconWhatsApp,
+  IconX,
+  Reveal,
+  RollButton,
+  SectionHead,
+} from './ui';
 
-type Status = "idle" | "ready" | "sent";
-type Errors = Partial<Record<"name" | "contact" | "message", string>>;
-type Form = { name: string; contact: string; subject: string; message: string };
+const CHANNEL_ICON = {
+  whatsapp: IconWhatsApp,
+  email: Mail,
+  x: IconX,
+  linkedin: IconLinkedin,
+  github: IconGithub,
+};
 
-const EMPTY: Form = { name: "", contact: "", subject: contactSubjects[0], message: "" };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_RE = /^\+?[0-9\s-]{9,15}$/;
+const inputCls =
+  'mt-2 w-full rounded-2xl border border-white/14 bg-black/50 px-4 py-3.5 text-sm text-fg placeholder:text-muted/60 transition-colors focus:border-safety focus:outline-none';
 
-const VCARD = [
-  "BEGIN:VCARD",
-  "VERSION:3.0",
-  "N:Ali;Mohammed;Al-Bakhity;;",
-  "FN:Mohammed Al-Bakhity Ali",
-  "TITLE:Land & Road Surveyor",
-  "TEL;TYPE=CELL,VOICE:+966566743293",
-  "EMAIL;TYPE=INTERNET,WORK:Mohammedalbkhyty@gmail.com",
-  "URL:https://wa.me/966566743293",
-  "ADR;TYPE=WORK:;;;Saudi Arabia;;;;",
-  "NOTE:Land Surveying · Roads · Quantities · CAD",
-  "END:VCARD",
-].join("\r\n");
+export function Contact({ subject }: { subject: string }) {
+  const [form, setForm] = useState({ name: '', contact: '', subject: '', message: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [method, setMethod] = useState<'wa' | 'mail'>('wa');
+  const [sent, setSent] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [qr, setQr] = useState('');
 
-const compose = (f: Form) =>
-  `مرحباً محمد، أرغب بالتواصل بخصوص «${f.subject}»\n\nالاسم: ${f.name}\nللتواصل: ${f.contact}\n\n${f.message}`;
+  useEffect(() => {
+    if (!subject) return;
+    setForm((f) => ({ ...f, subject }));
+    setSent(false);
+  }, [subject]);
 
-const waLink = (text: string) => `${profile.whatsapp}?text=${encodeURIComponent(text)}`;
-const mailLink = (f: Form, text: string) =>
-  `mailto:${profile.email}?subject=${encodeURIComponent(`${f.subject} — ${f.name}`)}&body=${encodeURIComponent(text)}`;
+  useEffect(() => {
+    QRCode.toString(profile.whatsapp, {
+      type: 'svg',
+      margin: 1,
+      color: { dark: '#0a0a0b', light: '#FFD100' },
+    })
+      .then(setQr)
+      .catch(() => {});
+  }, []);
 
-function CopyChip({ value, label }: { value: string; label: string }) {
-  const { copied, copy } = useCopy();
-  return (
-    <button
-      type="button"
-      onClick={() => copy(value)}
-      className="inline-flex items-center gap-1.5 border border-line bg-coal px-2.5 py-1.5 font-mono text-[11px] text-fog transition-all hover:border-safety/60 hover:text-safety clip-plate-sm"
-      aria-label={`نسخ ${label}`}
-    >
-      {copied ? <IconCheck className="size-3 text-safety" /> : <IconCopy className="size-3" />}
-      {copied ? "تم النسخ" : "نسخ"}
-    </button>
-  );
-}
-
-export default function Contact() {
-  const [form, setForm] = useState<Form>(EMPTY);
-  const [errors, setErrors] = useState<Errors>({});
-  const [status, setStatus] = useState<Status>("idle");
-  const [saved, setSaved] = useState(false);
-  const { copied, copy } = useCopy();
-
-  const validate = () => {
-    const e: Errors = {};
-    if (form.name.trim().length < 2) e.name = "أدخل اسمك (حرفان على الأقل)";
-    const c = form.contact.trim();
-    if (!EMAIL_RE.test(c) && !PHONE_RE.test(c)) e.contact = "أدخل بريداً إلكترونياً أو رقم جوال صحيح";
-    if (form.message.trim().length < 10) e.message = "اكتب تفاصيل أكثر (10 أحرف على الأقل)";
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  const onSubmit = (ev: FormEvent) => {
-    ev.preventDefault();
-    if (validate()) setStatus("ready");
-  };
-
-  const send = (channel: "wa" | "mail") => {
+  const copy = async (text: string, id: string) => {
     try {
-      const key = "mab-portfolio-outbox";
-      const prev = JSON.parse(localStorage.getItem(key) ?? "[]");
-      localStorage.setItem(key, JSON.stringify([...prev, { ...form, channel, at: new Date().toISOString() }]));
+      await navigator.clipboard.writeText(text);
     } catch {
-      /* storage unavailable */
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        /* تجاهل */
+      }
+      ta.remove();
     }
-    setStatus("sent");
-  };
-
-  const reset = () => {
-    setForm(EMPTY);
-    setErrors({});
-    setStatus("idle");
-  };
-
-  const text = compose(form);
-  const isJob = form.subject === "فرصة وظيفية";
-
-  const saveVCard = () => {
-    const a = document.createElement("a");
-    if (typeof URL.createObjectURL === "function") {
-      const url = URL.createObjectURL(new Blob([VCARD], { type: "text/vcard;charset=utf-8" }));
-      a.href = url;
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-    } else {
-      a.href = `data:text/vcard;charset=utf-8,${encodeURIComponent(VCARD)}`;
-    }
-    a.download = "Mohammed-Al-Bakhity.vcf";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setSaved(true);
+    setCopied(id);
+    window.setTimeout(() => setCopied((c) => (c === id ? null : c)), 2200);
   };
 
   const share = async () => {
     const url = window.location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: document.title, text: `${profile.name} — مساح مساحة وطرق`, url });
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${profile.name} — ${profile.roleShort}`, url });
         return;
+      } catch {
+        /* أُلغيت المشاركة */
       }
-    } catch {
-      return; // user dismissed the share sheet
     }
-    copy(url);
+    copy(url, 'share');
+  };
+
+  const vcard = () => {
+    const vcf = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'N:البخيتي;محمد;;;',
+      `FN:${profile.name}`,
+      `TITLE:${profile.roleShort}`,
+      `TEL;TYPE=CELL:${profile.phone}`,
+      `EMAIL:${profile.email}`,
+      'ADR;TYPE=WORK:;;المملكة العربية السعودية;;;;',
+      `URL:${window.location.origin}${window.location.pathname}`,
+      'END:VCARD',
+    ].join('\r\n');
+    const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mohammed-al-bakhity.vcf';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const err: Record<string, string> = {};
+    if (form.name.trim().length < 2) err.name = 'أدخل اسمك (حرفان على الأقل)';
+    const c = form.contact.trim();
+    const okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
+    const okPhone = /^[+\d][\d\s-]{7,}$/.test(c);
+    if (!okEmail && !okPhone) err.contact = 'أدخل بريداً إلكترونياً أو رقم جوال صحيح';
+    if (!form.subject) err.subject = 'اختر نوع الطلب';
+    if (form.message.trim().length < 10) err.message = 'اكتب تفاصيل أكثر (10 أحرف على الأقل)';
+    setErrors(err);
+    if (Object.keys(err).length) return;
+
+    const body = `مرحباً محمد،\nالاسم: ${form.name}\nالتواصل: ${form.contact}\nنوع الطلب: ${form.subject}\n\n${form.message}`;
+    if (method === 'wa') {
+      window.open(waLink(body), '_blank', 'noopener,noreferrer');
+    } else {
+      window.location.href = mailLink(`تواصل من الملف المهني — ${form.subject}`, body);
+    }
+    setSent(true);
   };
 
   return (
-    <SectionShell id="contact" className="relative overflow-hidden">
-      <div className="absolute inset-0 blueprint-grid opacity-50" aria-hidden />
-      <div className="absolute -left-32 top-1/3 size-[420px] rounded-full bg-safety/[0.05] blur-[120px]" aria-hidden />
+    <section
+      id="contact"
+      className="relative z-40 -mt-10 overflow-hidden rounded-t-[36px] bg-black pt-20 pb-24 text-fg sm:-mt-14 sm:rounded-t-[48px] sm:pt-28 sm:pb-32 lg:rounded-t-[60px] lg:pt-36"
+    >
+      {/* كلمة خلفية خافتة */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-10 flex justify-center overflow-hidden select-none"
+      >
+        <span
+          className="mono text-[clamp(5rem,22vw,20rem)] leading-none font-medium tracking-[-0.04em] whitespace-nowrap text-white/[0.025]"
+          dir="ltr"
+        >
+          STATION
+        </span>
+      </div>
 
-      <div className="relative">
-        <SectionHead code="SEC·08" sub={sections.contact.sub} title={sections.contact.title} desc={sections.contact.desc} />
+      <div className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-10">
+        <SectionHead
+          index="09"
+          sub={sections.contact.sub}
+          title={sections.contact.title}
+          desc={sections.contact.desc}
+        />
 
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* ---------------------------------------------------- direct channels */}
-          <div className="lg:col-span-5">
-            <Reveal>
-              <a
-                href={profile.whatsapp}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-sweep group relative block overflow-hidden bg-safety p-6 text-ink clip-plate transition-colors hover:bg-amber md:p-7"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="grid size-13 place-items-center border-2 border-ink/25 clip-plate-sm">
-                    <IconWhatsapp className="size-7" />
-                  </span>
-                  <span className="font-mono text-[10px] font-bold tracking-[0.25em] uppercase opacity-70" dir="ltr">
-                    Fastest · 24h
-                  </span>
-                </div>
-                <div className="mt-5 font-display text-xl font-extrabold">واتساب — الرد الأسرع</div>
-                <div className="mt-1 font-mono text-sm font-semibold tracking-wider" dir="ltr">
-                  +966 56 674 3293
-                </div>
-                <span className="mt-4 inline-block border-b-2 border-ink/40 pb-0.5 text-[13px] font-bold transition-all group-hover:border-ink">
-                  ابدأ المحادثة الآن ←
-                </span>
-              </a>
-            </Reveal>
-
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <Reveal delay={80}>
-                <button
-                  type="button"
-                  onClick={saveVCard}
-                  className="flex w-full items-center justify-center gap-2 border border-line bg-steel/60 px-4 py-3.5 text-[13px] font-bold text-paper transition-all hover:border-safety hover:text-safety clip-plate-sm"
-                >
-                  {saved ? <IconCheck className="size-4 text-safety" /> : <IconCopy className="size-4" />}
-                  {saved ? "تم حفظ جهة الاتصال" : "حفظ جهة الاتصال"}
-                </button>
-              </Reveal>
-              <Reveal delay={140}>
-                <button
-                  type="button"
-                  onClick={share}
-                  className="flex w-full items-center justify-center gap-2 border border-line bg-steel/60 px-4 py-3.5 text-[13px] font-bold text-paper transition-all hover:border-safety hover:text-safety clip-plate-sm"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" className="size-4">
-                    <path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7" />
-                  </svg>
-                  {copied ? "تم نسخ رابط الملف" : "شارك الملف"}
-                </button>
-              </Reveal>
-            </div>
-
-            <div className="mt-3 space-y-3">
-              <Reveal delay={100}>
-                <div className="flex items-center justify-between gap-3 border border-line bg-steel/40 p-4 transition-colors hover:border-safety/40 clip-plate-sm">
-                  <a href={`mailto:${profile.email}`} className="flex min-w-0 items-center gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center bg-plate text-safety clip-plate-sm">
-                      <IconMail className="size-5" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[11px] font-semibold text-fog">البريد الإلكتروني</span>
-                      <span className="block truncate font-mono text-[12px] text-paper" dir="ltr">
-                        {profile.email}
-                      </span>
-                    </span>
-                  </a>
-                  <CopyChip value={profile.email} label="البريد" />
-                </div>
-              </Reveal>
-              <Reveal delay={160}>
-                <div className="flex items-center justify-between gap-3 border border-line bg-steel/40 p-4 transition-colors hover:border-safety/40 clip-plate-sm">
-                  <a href={`tel:${profile.phone}`} className="flex min-w-0 items-center gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center bg-plate text-safety clip-plate-sm">
-                      <IconPhone className="size-5" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[11px] font-semibold text-fog">جوال — للتوظيف والعقود</span>
-                      <span className="block font-mono text-[12px] text-paper" dir="ltr">
-                        {profile.phone}
-                      </span>
-                    </span>
-                  </a>
-                  <CopyChip value={profile.phone} label="الجوال" />
-                </div>
-              </Reveal>
-            </div>
-
-            <Reveal delay={220}>
-              <div className="mt-3 grid grid-cols-3 gap-3">
-                {[
-                  { href: profile.x_url, label: "حساب X — للتواصل السريع", Icon: IconX },
-                  { href: profile.linkedin_url, label: "الملف المهني LinkedIn", Icon: IconLinkedIn },
-                  { href: profile.github_url, label: "الملفات التقنية GitHub", Icon: IconGitHub },
-                ].map(({ href, label, Icon }) => (
-                  <a
-                    key={label}
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={label}
-                    title={label}
-                    className="grid place-items-center border border-line bg-steel/40 py-4 text-fog transition-all duration-300 hover:-translate-y-1 hover:border-safety hover:bg-safety hover:text-ink clip-plate-sm"
+        <div className="mt-14 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* القنوات المباشرة ورمز QR */}
+          <div className="min-w-0 lg:col-span-5">
+            <Reveal className="space-y-3">
+              {channels.map((c) => {
+                const Icon = CHANNEL_ICON[c.id as keyof typeof CHANNEL_ICON];
+                const external = c.href.startsWith('http');
+                return (
+                  <div
+                    key={c.id}
+                    className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-surface p-4 transition-colors hover:border-white/25"
                   >
-                    <Icon className="size-5" />
-                  </a>
-                ))}
-              </div>
+                    <span
+                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${
+                        c.id === 'whatsapp'
+                          ? 'bg-safety text-ink'
+                          : 'border border-white/14 text-fg/85 group-hover:border-safety group-hover:text-safety'
+                      }`}
+                    >
+                      <Icon className="h-4.5 w-4.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-muted">{c.label}</p>
+                      <a
+                        href={c.href}
+                        target={external ? '_blank' : undefined}
+                        rel={external ? 'noreferrer' : undefined}
+                        className="block truncate text-right text-sm font-medium text-fg transition-colors hover:text-safety"
+                        dir="ltr"
+                      >
+                        {c.value}
+                      </a>
+                      <p className="mt-0.5 text-[11px] text-muted">{c.note}</p>
+                    </div>
+                    {c.id === 'email' && (
+                      <button
+                        type="button"
+                        onClick={() => copy(c.value, c.id)}
+                        aria-label="نسخ البريد"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/14 text-fg/75 transition-colors hover:border-safety hover:text-safety"
+                      >
+                        {copied === c.id ? (
+                          <Check className="h-4 w-4 text-safety" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </button>
+                    )}
+                    <a
+                      href={c.href}
+                      target={external ? '_blank' : undefined}
+                      rel={external ? 'noreferrer' : undefined}
+                      aria-label={`فتح ${c.label}`}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:text-safety"
+                    >
+                      <ArrowUpLeft className="h-4 w-4" />
+                    </a>
+                  </div>
+                );
+              })}
             </Reveal>
 
-            <Reveal delay={280}>
-              <div className="mt-5 border border-line bg-coal/70 p-5 clip-plate-sm">
-                <span className="font-mono text-[10px] font-bold tracking-[0.3em] text-safety uppercase">ما يحدث بعد التواصل</span>
-                <ol className="mt-4 space-y-4">
-                  {contactSteps.map((s, i) => (
-                    <li key={s.title} className="flex items-start gap-3.5">
-                      <span className="grid size-7 shrink-0 place-items-center bg-safety font-mono text-[11px] font-bold text-ink clip-plate-sm">
-                        {i + 1}
-                      </span>
-                      <div>
-                        <div className="text-[13px] font-bold text-paper">{s.title}</div>
-                        <div className="mt-0.5 text-[12px] leading-relaxed text-fog">{s.desc}</div>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+            <Reveal
+              delay={0.1}
+              className="mt-4 rounded-[26px] border border-white/12 bg-surface p-5"
+            >
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                <div
+                  className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl bg-safety p-1.5 [&>svg]:h-full [&>svg]:w-full"
+                  dangerouslySetInnerHTML={{ __html: qr }}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <h3 className="font-display text-base font-bold text-fg">امسح الرمز للتواصل</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    يفتح محادثة واتساب مباشرة على جوالك.
+                  </p>
+                  <div className="mt-3.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={vcard}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/16 px-3.5 py-2 text-xs font-medium text-fg transition-colors hover:border-safety hover:text-safety"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      حفظ جهة الاتصال
+                    </button>
+                    <button
+                      type="button"
+                      onClick={share}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/16 px-3.5 py-2 text-xs font-medium text-fg transition-colors hover:border-safety hover:text-safety"
+                    >
+                      {copied === 'share' ? (
+                        <Check className="h-3.5 w-3.5 text-safety" />
+                      ) : (
+                        <Share2 className="h-3.5 w-3.5" />
+                      )}
+                      {copied === 'share' ? 'تم النسخ' : 'شارك الملف'}
+                    </button>
+                  </div>
+                </div>
               </div>
             </Reveal>
           </div>
 
-          {/* ------------------------------------------------------------- form */}
-          <div className="lg:col-span-7">
-            <Reveal from="end" delay={120}>
-              <div className="relative border border-line bg-coal/85 clip-plate backdrop-blur-sm">
-                <div className="hazard-solid h-2.5 w-full" aria-hidden />
-                <div className="flex items-center justify-between border-b border-line px-6 py-4 md:px-8">
-                  <h3 className="font-display text-lg font-extrabold text-paper">أرسل تفاصيل الموقع أو الوظيفة</h3>
-                  <span className="hidden font-mono text-[10px] tracking-[0.3em] text-fog uppercase sm:block" dir="ltr">
-                    Direct · No Middleman
+          {/* النموذج التفاعلي */}
+          <div className="min-w-0 lg:col-span-7">
+            <Reveal
+              delay={0.08}
+              className="rounded-[28px] border border-white/12 bg-surface p-6 sm:rounded-[36px] sm:p-8 lg:p-10"
+            >
+              {sent ? (
+                <div className="py-10 text-center">
+                  <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-safety text-ink">
+                    <Check className="h-7 w-7" />
                   </span>
+                  <h3 className="mt-5 font-display text-2xl font-bold text-fg">رسالتك جاهزة</h3>
+                  <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
+                    فتحنا {method === 'wa' ? 'واتساب' : 'البريد'} بنص رسالتك — أرسلها هناك لتصلني.{' '}
+                    {profile.responseNote}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSent(false);
+                      setForm({ name: '', contact: '', subject: '', message: '' });
+                    }}
+                    className="mt-6 rounded-full border border-white/18 px-6 py-3 text-sm font-medium text-fg transition-colors hover:border-safety hover:text-safety"
+                  >
+                    إرسال رسالة أخرى
+                  </button>
                 </div>
+              ) : (
+                <form onSubmit={submit} noValidate>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-display text-xl font-bold text-fg sm:text-2xl">
+                      أرسل تفاصيل مباشرة
+                    </h3>
+                    <div
+                      className="inline-flex rounded-full border border-white/14 bg-black/50 p-1"
+                      role="group"
+                      aria-label="طريقة الإرسال"
+                    >
+                      {(
+                        [
+                          { id: 'wa', label: 'واتساب' },
+                          { id: 'mail', label: 'البريد' },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          aria-pressed={method === m.id}
+                          onClick={() => setMethod(m.id)}
+                          className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                            method === m.id ? 'bg-safety text-ink' : 'text-muted hover:text-fg'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-                {status === "sent" ? (
-                  <div className="panel-swap flex flex-col items-center px-6 py-14 text-center md:px-8">
-                    <span className="grid size-16 place-items-center bg-safety text-ink clip-plate">
-                      <IconCheck className="size-8" />
-                    </span>
-                    <h4 className="mt-6 font-display text-xl font-extrabold text-paper">تم فتح قناة الإرسال</h4>
-                    <p className="mt-3 max-w-md text-[14px] leading-[1.95] text-fog">
-                      اكتمل الإرسال من نافذة واتساب أو برنامج البريد الذي فُتح. أرد عادةً خلال 24 ساعة — وغالباً أسرع.
-                    </p>
-                    <div className="mt-7 flex flex-wrap justify-center gap-3">
-                      <button
-                        type="button"
-                        onClick={reset}
-                        className="border border-line bg-steel px-5 py-3 text-[13px] font-bold text-paper transition-colors hover:border-safety hover:text-safety clip-plate-sm"
-                      >
-                        إرسال رسالة أخرى
-                      </button>
-                      <a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="bg-safety px-5 py-3 text-[13px] font-bold text-ink transition-colors hover:bg-amber clip-plate-sm">
-                        أو تابعني على LinkedIn
-                      </a>
+                  {/* شرائح اختيار نوع الطلب */}
+                  <div className="mt-6">
+                    <span className="text-xs font-medium text-fg/80">نوع الطلب *</span>
+                    <div
+                      className="mt-2.5 flex flex-wrap gap-2"
+                      role="radiogroup"
+                      aria-label="نوع الطلب"
+                    >
+                      {contactSubjects.map((s) => {
+                        const selected = form.subject === s;
+                        return (
+                          <motion.button
+                            key={s}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            whileTap={{ scale: 0.96 }}
+                            onClick={() => {
+                              setForm({ ...form, subject: s });
+                              setErrors((prev) => ({ ...prev, subject: '' }));
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+                              selected
+                                ? 'bg-safety font-semibold text-ink'
+                                : 'border border-white/14 bg-black/35 text-fg/78 hover:border-white/35 hover:text-fg'
+                            }`}
+                          >
+                            {selected && <Check className="h-3.5 w-3.5" />}
+                            {s}
+                          </motion.button>
+                        );
+                      })}
                     </div>
+                    {errors.subject && (
+                      <span className="mt-2 block text-xs text-danger">{errors.subject}</span>
+                    )}
                   </div>
-                ) : status === "ready" ? (
-                  <div className="panel-swap p-6 md:p-8">
-                    <div className="flex items-start gap-4 border border-safety/40 bg-safety/[0.08] p-5 clip-plate-sm">
-                      <span className="grid size-10 shrink-0 place-items-center bg-safety text-ink clip-plate-sm">
-                        <IconCheck className="size-5" />
-                      </span>
-                      <div>
-                        <h4 className="font-display text-lg font-extrabold text-paper">{isJob ? "لنبدأ الاتفاق" : "رسالتك جاهزة"}</h4>
-                        <p className="mt-1 text-[13px] leading-relaxed text-fog">
-                          راجع النص ثم اختر قناة الإرسال — تُفتح قناة التطبيق برسالة معبأة مسبقاً.
-                        </p>
-                      </div>
-                    </div>
-                    <pre className="mt-5 whitespace-pre-wrap border border-line bg-coal p-5 font-body text-[13px] leading-[1.9] text-paper/90 clip-plate-sm" dir="rtl">
-                      {text}
-                    </pre>
-                    <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                      <a
-                        href={waLink(text)}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => send("wa")}
-                        className="flex flex-1 items-center justify-center gap-2.5 bg-safety px-6 py-4 text-[14px] font-bold text-ink transition-colors hover:bg-amber clip-plate-sm"
-                      >
-                        <IconWhatsapp className="size-5" />
-                        إرسال عبر واتساب — الأسرع
-                      </a>
-                      <a
-                        href={mailLink(form, text)}
-                        onClick={() => send("mail")}
-                        className="flex flex-1 items-center justify-center gap-2.5 border border-line bg-steel px-6 py-4 text-[14px] font-bold text-paper transition-colors hover:border-safety hover:text-safety clip-plate-sm"
-                      >
-                        <IconMail className="size-5" />
-                        إرسال عبر البريد
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => setStatus("idle")}
-                        className="px-4 py-4 text-[13px] font-semibold text-fog transition-colors hover:text-paper"
-                      >
-                        تعديل
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <form onSubmit={onSubmit} noValidate className="grid gap-5 p-6 md:grid-cols-2 md:p-8">
-                    <div>
-                      <label htmlFor="f-name" className="mb-2 block font-mono text-[10.5px] font-bold tracking-[0.2em] text-safety uppercase">
-                        الاسم — Name
-                      </label>
+
+                  <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="text-xs font-medium text-fg/80">الاسم *</span>
                       <input
-                        id="f-name"
-                        className="field clip-plate-sm"
-                        placeholder="اسمك أو اسم الشركة"
+                        type="text"
                         value={form.name}
                         onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        placeholder="اسمك أو اسم الشركة"
+                        className={inputCls}
+                        aria-invalid={!!errors.name}
                       />
-                      {errors.name && <p className="mt-1.5 text-[12px] font-semibold text-danger">{errors.name}</p>}
-                    </div>
-                    <div>
-                      <label htmlFor="f-contact" className="mb-2 block font-mono text-[10.5px] font-bold tracking-[0.2em] text-safety uppercase">
-                        البريد أو الجوال
-                      </label>
+                      {errors.name && (
+                        <span className="mt-1.5 block text-xs text-danger">{errors.name}</span>
+                      )}
+                    </label>
+                    <label className="block">
+                      <span className="text-xs font-medium text-fg/80">البريد أو الجوال *</span>
                       <input
-                        id="f-contact"
-                        className="field clip-plate-sm"
-                        placeholder="email@company.sa أو 05xxxxxxxx"
-                        dir="ltr"
+                        type="text"
                         value={form.contact}
                         onChange={(e) => setForm({ ...form, contact: e.target.value })}
+                        placeholder="name@company.com / 05XXXXXXXX"
+                        className={inputCls}
+                        dir="ltr"
+                        aria-invalid={!!errors.contact}
                       />
-                      {errors.contact && <p className="mt-1.5 text-[12px] font-semibold text-danger">{errors.contact}</p>}
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="f-subject" className="mb-2 block font-mono text-[10.5px] font-bold tracking-[0.2em] text-safety uppercase">
-                        نوع الطلب
-                      </label>
-                      <select
-                        id="f-subject"
-                        className="field clip-plate-sm"
-                        value={form.subject}
-                        onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                      >
-                        {contactSubjects.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="f-message" className="mb-2 block font-mono text-[10.5px] font-bold tracking-[0.2em] text-safety uppercase">
-                        التفاصيل
-                      </label>
-                      <textarea
-                        id="f-message"
-                        rows={5}
-                        className="field resize-y clip-plate-sm"
-                        placeholder="موقع المشروع أو تفاصيل الوظيفة، النطاق المطلوب، والمخرجات المتوقعة"
-                        value={form.message}
-                        onChange={(e) => setForm({ ...form, message: e.target.value })}
-                      />
-                      {errors.message && <p className="mt-1.5 text-[12px] font-semibold text-danger">{errors.message}</p>}
-                    </div>
-                    <div className="flex flex-col gap-4 md:col-span-2 md:flex-row md:items-center md:justify-between">
-                      <p className="text-[12px] leading-relaxed text-fog/80">
-                        لا تُرسل بياناتك إلا عبر القناة التي تختارها — واتساب أو بريدك الإلكتروني مباشرة.
-                      </p>
-                      <button
-                        type="submit"
-                        className="btn-sweep shrink-0 bg-safety px-8 py-4 font-display text-[15px] font-extrabold text-ink clip-plate transition-colors hover:bg-amber"
-                      >
-                        تجهيز الرسالة
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
+                      {errors.contact && (
+                        <span className="mt-1.5 block text-xs text-danger">{errors.contact}</span>
+                      )}
+                    </label>
+                  </div>
+
+                  <label className="mt-4 block">
+                    <span className="text-xs font-medium text-fg/80">التفاصيل *</span>
+                    <textarea
+                      rows={5}
+                      value={form.message}
+                      onChange={(e) => setForm({ ...form, message: e.target.value })}
+                      placeholder="موقع المشروع أو تفاصيل الوظيفة، النطاق المطلوب، والمخرجات المتوقعة…"
+                      className={`${inputCls} resize-y`}
+                      aria-invalid={!!errors.message}
+                    />
+                    {errors.message && (
+                      <span className="mt-1.5 block text-xs text-danger">{errors.message}</span>
+                    )}
+                  </label>
+
+                  <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <RollButton type="submit" variant="safety" size="lg" className="w-full sm:w-auto">
+                      {method === 'wa' ? 'إرسال عبر واتساب' : 'إرسال عبر البريد'}
+                    </RollButton>
+                    <p className="text-[11px] leading-relaxed text-muted sm:max-w-[240px]">
+                      لا تُخزَّن بياناتك في الموقع — تُفتح رسالتك جاهزة في{' '}
+                      {method === 'wa' ? 'واتساب' : 'البريد'} لترسلها بنفسك.
+                    </p>
+                  </div>
+                </form>
+              )}
             </Reveal>
 
-            <Reveal delay={220}>
-              <p className="mt-5 flex items-center gap-2.5 text-[12px] text-fog/80">
-                <span className="pulse-dot size-2 rounded-full bg-safety" />
-                {profile.response_note}
-              </p>
+            <Reveal delay={0.14} className="mt-6">
+              <p className="text-xs font-medium text-muted">ما يحدث بعد التواصل</p>
+              <ol className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {contactSteps.map((s, i) => (
+                  <li
+                    key={s.title}
+                    className="rounded-2xl border border-white/10 bg-surface/70 p-4"
+                  >
+                    <span className="mono text-[11px] text-safety" dir="ltr">
+                      0{i + 1}
+                    </span>
+                    <h4 className="mt-2 font-display text-sm font-semibold text-fg">{s.title}</h4>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">{s.desc}</p>
+                  </li>
+                ))}
+              </ol>
             </Reveal>
           </div>
         </div>
       </div>
-    </SectionShell>
+    </section>
   );
 }

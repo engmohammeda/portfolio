@@ -1,100 +1,79 @@
-import { Component, useState, type ReactNode } from "react";
-import Nav from "./components/Nav";
-import Hero, { StatsBoard } from "./components/Hero";
-import Tape from "./components/Tape";
-import Offer from "./components/Offer";
-import Tracks from "./components/Tracks";
-import RoadTool from "./components/RoadTool";
-import Projects from "./components/Projects";
-import Instruments from "./components/Instruments";
-import Journey from "./components/Journey";
-import Profile from "./components/Profile";
-import Services from "./components/Services";
-import Contact from "./components/Contact";
-import Footer from "./components/Footer";
-import Preloader from "./components/Preloader";
-import StationRail from "./components/StationRail";
-
-type Phase = "loading" | "leaving" | "done";
-
-/** One failing section must never take the whole page down. */
-class Guard extends Component<{ children: ReactNode; label?: string }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    if (!this.state.failed) return this.props.children;
-    if (!this.props.label) return null;
-    return (
-      <div className="mx-auto my-10 w-[calc(100%-2.5rem)] max-w-xl border border-danger/40 bg-danger/10 p-6 text-center clip-plate">
-        <p className="text-[14px] font-semibold text-paper">{this.props.label}</p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="mt-4 bg-safety px-5 py-2.5 text-[13px] font-bold text-ink clip-plate-sm"
-        >
-          إعادة المحاولة
-        </button>
-      </div>
-    );
-  }
-}
+import { useEffect, useState } from 'react';
+import { CapabilitiesSheet } from './components/CapabilitiesSheet';
+import { Contact } from './components/Contact';
+import { Footer } from './components/Footer';
+import { Hero } from './components/Hero';
+import { Instruments } from './components/Instruments';
+import { Journey } from './components/Journey';
+import { Navbar } from './components/Navbar';
+import { Offer } from './components/Offer';
+import { Profile } from './components/Profile';
+import { Projects, type ProjectFilter } from './components/Projects';
+import { SiteShowcase } from './components/SiteShowcase';
+import { IconWhatsApp } from './components/ui';
+import { profile, type TrackId } from './data';
 
 export default function App() {
-  const [phase, setPhase] = useState<Phase>("loading");
+  const [filter, setFilter] = useState<ProjectFilter>({ kind: 'all', track: 'all' });
+  const [subject, setSubject] = useState('');
+  const [showWa, setShowWa] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowWa(window.scrollY > 420);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const showSamples = (id: TrackId) => {
+    setFilter({ kind: 'all', track: id });
+    document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const request = (s: string) => {
+    setSubject(s);
+    document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
-    <Guard label="حدث خطأ غير متوقع">
-      {phase !== "done" && (
-        <Preloader onLeave={() => setPhase("leaving")} onDone={() => setPhase("done")} />
-      )}
+    <div className="min-h-screen bg-black text-fg">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-[80] focus:rounded-full focus:bg-safety focus:px-5 focus:py-2.5 focus:text-sm focus:font-bold focus:text-ink"
+      >
+        تخطي إلى المحتوى
+      </a>
 
-      <div id="main" className="relative bg-ink text-paper">
-        {/* film-grain overlay */}
-        <div className="noise-layer pointer-events-none fixed inset-0 z-[65] opacity-[0.05] mix-blend-overlay" aria-hidden />
+      <Navbar />
 
-        <Nav />
-        <StationRail />
+      <main id="main">
+        <Hero />
+        <SiteShowcase />
+        <Profile />
+        <Instruments />
+        <CapabilitiesSheet onShowSamples={showSamples} onRequest={request} />
+        <Projects filter={filter} onFilter={setFilter} />
+        <Journey />
+        <Offer onRequest={() => request('فرصة وظيفية')} />
+        <Contact subject={subject} />
+      </main>
 
-        <main>
-          <Guard label="تعذّر تحميل المشهد الرئيسي">
-            <Hero ready={phase !== "loading"} />
-          </Guard>
-          <StatsBoard />
-          <Tape />
-          <Guard>
-            <Offer />
-          </Guard>
-          <Guard>
-            <Tracks />
-          </Guard>
-          <Guard label="تعذّر تحميل حاسبة الكميات">
-            <RoadTool />
-          </Guard>
-          <Guard>
-            <Projects />
-          </Guard>
-          <Guard>
-            <Instruments />
-          </Guard>
-          <Guard>
-            <Journey />
-          </Guard>
-          <Guard>
-            <Profile />
-          </Guard>
-          <Tape reverse />
-          <Guard>
-            <Services />
-          </Guard>
-          <Guard>
-            <Contact />
-          </Guard>
-        </main>
+      <Footer />
 
-        <Footer />
-      </div>
-    </Guard>
+      {/* زر واتساب عائم يظهر بهدوء بعد تجاوز شاشة الافتتاح */}
+      <a
+        href={profile.whatsapp}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="تواصل عبر واتساب"
+        tabIndex={showWa ? 0 : -1}
+        aria-hidden={!showWa}
+        className={`liquid-glass liquid-glass--dark fixed bottom-5 end-5 z-50 grid h-12 w-12 place-items-center rounded-full text-safety transition-all duration-300 hover:scale-105 ${
+          showWa ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'
+        }`}
+      >
+        <IconWhatsApp className="h-5 w-5" />
+      </a>
+    </div>
   );
 }

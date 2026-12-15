@@ -1,7 +1,9 @@
 node_modules/
-docs/
 dist/
+docs/
 coverage/
 .DS_Store
 *.log
+*.local
 .env*
+!.env.example
